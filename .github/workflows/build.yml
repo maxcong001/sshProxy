@@ -32,11 +32,15 @@ jobs:
         run: |
           pyinstaller --onefile --windowed --name "SshProxy" ssh_proxy_app.py
 
+      - name: Rename executable
+        run: |
+          move dist\SshProxy.exe dist\SshProxy-Windows.exe
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: SshProxy-Windows
-          path: dist/SshProxy.exe
+          path: dist/SshProxy-Windows.exe
 
   build-linux:
     runs-on: ubuntu-latest
@@ -58,11 +62,15 @@ jobs:
         run: |
           pyinstaller --onefile --name "SshProxy" ssh_proxy_app.py
 
+      - name: Rename executable
+        run: |
+          mv dist/SshProxy dist/SshProxy-Linux
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: SshProxy-Linux
-          path: dist/SshProxy
+          path: dist/SshProxy-Linux
 
   build-macos:
     runs-on: macos-latest
@@ -82,44 +90,39 @@ jobs:
 
       - name: Build executable
         run: |
-          pyinstaller --onefile --windowed --name "SshProxy" ssh_proxy_app.py
+          pyinstaller --onefile --name "SshProxy" ssh_proxy_app.py
+
+      - name: Rename executable
+        run: |
+          mv dist/SshProxy dist/SshProxy-macOS
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: SshProxy-macOS
-          path: dist/SshProxy
+          path: dist/SshProxy-macOS
 
   release:
     needs: [build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
     steps:
-      - name: Download Windows artifact
+      - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
-          name: SshProxy-Windows
-          path: artifacts/windows
+          path: artifacts
 
-      - name: Download Linux artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: SshProxy-Linux
-          path: artifacts/linux
-
-      - name: Download macOS artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: SshProxy-macOS
-          path: artifacts/macos
+      - name: List artifacts
+        run: ls -la artifacts/
 
       - name: Get version
         id: get_version
         run: |
           if [ "${{ github.event_name }}" == "push" ]; then
-            VERSION=${{ github.ref_name }}
+            VERSION="${{ github.ref_name }}"
           else
-            VERSION=${{ github.event.inputs.version }}
+            VERSION="${{ github.event.inputs.version }}"
           fi
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
 
@@ -138,9 +141,9 @@ jobs:
             - 自动keepalive防止空闲断开
 
             ## 下载
-            - Windows: SshProxy-Windows.exe
-            - Linux: SshProxy-Linux
-            - macOS: SshProxy-macOS
+            - Windows: SshProxy-Windows/SshProxy-Windows.exe
+            - Linux: SshProxy-Linux/SshProxy-Linux
+            - macOS: SshProxy-macOS/SshProxy-macOS
 
             ## 使用方法
             1. 运行SshProxy程序
@@ -151,8 +154,8 @@ jobs:
             6. 点击启动服务
             7. 使用ssh客户端连接：`ssh proxy@127.0.0.1 -p 2222`
           files: |
-            artifacts/windows/SshProxy.exe
-            artifacts/linux/SshProxy
-            artifacts/macos/SshProxy
+            artifacts/SshProxy-Windows/SshProxy-Windows.exe
+            artifacts/SshProxy-Linux/SshProxy-Linux
+            artifacts/SshProxy-macOS/SshProxy-macOS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
