@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version tag (e.g., v1.0.0)'
+        description: 'Version tag (e.g., v1.0.1)'
         required: false
-        default: 'v1.0.0'
+        default: 'v1.0.1'
 
 jobs:
   build-windows:
@@ -32,15 +32,11 @@ jobs:
         run: |
           pyinstaller --onefile --windowed --name "SshProxy" ssh_proxy_app.py
 
-      - name: Rename executable
-        run: |
-          move dist\SshProxy.exe dist\SshProxy-Windows.exe
-
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SshProxy-Windows
-          path: dist/SshProxy-Windows.exe
+          name: SshProxy-Windows-exe
+          path: dist/SshProxy.exe
 
   build-linux:
     runs-on: ubuntu-latest
@@ -60,16 +56,12 @@ jobs:
 
       - name: Build executable
         run: |
-          pyinstaller --onefile --name "SshProxy" ssh_proxy_app.py
-
-      - name: Rename executable
-        run: |
-          mv dist/SshProxy dist/SshProxy-Linux
+          pyinstaller --onefile --name "SshProxy-Linux" ssh_proxy_app.py
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SshProxy-Linux
+          name: SshProxy-Linux-bin
           path: dist/SshProxy-Linux
 
   build-macos:
@@ -90,16 +82,12 @@ jobs:
 
       - name: Build executable
         run: |
-          pyinstaller --onefile --name "SshProxy" ssh_proxy_app.py
-
-      - name: Rename executable
-        run: |
-          mv dist/SshProxy dist/SshProxy-macOS
+          pyinstaller --onefile --name "SshProxy-macOS" ssh_proxy_app.py
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SshProxy-macOS
+          name: SshProxy-macOS-bin
           path: dist/SshProxy-macOS
 
   release:
@@ -108,13 +96,29 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Download all artifacts
+      - name: Download Windows artifact
         uses: actions/download-artifact@v4
         with:
-          path: artifacts
+          name: SshProxy-Windows-exe
+          path: release
 
-      - name: List artifacts
-        run: ls -la artifacts/
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SshProxy-Linux-bin
+          path: release
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SshProxy-macOS-bin
+          path: release
+
+      - name: List release files
+        run: ls -la release/
+
+      - name: Rename Windows file
+        run: mv release/SshProxy.exe release/SshProxy-Windows.exe
 
       - name: Get version
         id: get_version
@@ -141,9 +145,11 @@ jobs:
             - 自动keepalive防止空闲断开
 
             ## 下载
-            - Windows: SshProxy-Windows/SshProxy-Windows.exe
-            - Linux: SshProxy-Linux/SshProxy-Linux
-            - macOS: SshProxy-macOS/SshProxy-macOS
+            | 平台 | 文件 |
+            |------|------|
+            | Windows | SshProxy-Windows.exe |
+            | Linux | SshProxy-Linux |
+            | macOS | SshProxy-macOS |
 
             ## 使用方法
             1. 运行SshProxy程序
@@ -154,8 +160,8 @@ jobs:
             6. 点击启动服务
             7. 使用ssh客户端连接：`ssh proxy@127.0.0.1 -p 2222`
           files: |
-            artifacts/SshProxy-Windows/SshProxy-Windows.exe
-            artifacts/SshProxy-Linux/SshProxy-Linux
-            artifacts/SshProxy-macOS/SshProxy-macOS
+            release/SshProxy-Windows.exe
+            release/SshProxy-Linux
+            release/SshProxy-macOS
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
