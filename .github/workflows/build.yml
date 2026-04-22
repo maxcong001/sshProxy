@@ -1,0 +1,158 @@
+name: Build SshProxy
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g., v1.0.0)'
+        required: false
+        default: 'v1.0.0'
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install paramiko pyinstaller
+
+      - name: Build executable
+        run: |
+          pyinstaller --onefile --windowed --name "SshProxy" ssh_proxy_app.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SshProxy-Windows
+          path: dist/SshProxy.exe
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install paramiko pyinstaller
+
+      - name: Build executable
+        run: |
+          pyinstaller --onefile --name "SshProxy" ssh_proxy_app.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SshProxy-Linux
+          path: dist/SshProxy
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install paramiko pyinstaller
+
+      - name: Build executable
+        run: |
+          pyinstaller --onefile --windowed --name "SshProxy" ssh_proxy_app.py
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SshProxy-macOS
+          path: dist/SshProxy
+
+  release:
+    needs: [build-windows, build-linux, build-macos]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SshProxy-Windows
+          path: artifacts/windows
+
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SshProxy-Linux
+          path: artifacts/linux
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: SshProxy-macOS
+          path: artifacts/macos
+
+      - name: Get version
+        id: get_version
+        run: |
+          if [ "${{ github.event_name }}" == "push" ]; then
+            VERSION=${{ github.ref_name }}
+          else
+            VERSION=${{ github.event.inputs.version }}
+          fi
+          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          tag_name: ${{ steps.get_version.outputs.VERSION }}
+          name: SshProxy ${{ steps.get_version.outputs.VERSION }}
+          body: |
+            SSH代理跳板程序
+
+            ## 功能特性
+            - 作为本地SSH Server监听客户端连接
+            - 将SSH请求转发到远程SSH服务器
+            - 支持JMS等二次认证自动处理
+            - 自动keepalive防止空闲断开
+
+            ## 下载
+            - Windows: SshProxy-Windows.exe
+            - Linux: SshProxy-Linux
+            - macOS: SshProxy-macOS
+
+            ## 使用方法
+            1. 运行SshProxy程序
+            2. 配置远程SSH凭据（主机、端口、账号、密码）
+            3. 配置目标密码（可选，用于JMS二次认证）
+            4. 配置本地监听地址和端口
+            5. 配置本地认证账号密码
+            6. 点击启动服务
+            7. 使用ssh客户端连接：`ssh proxy@127.0.0.1 -p 2222`
+          files: |
+            artifacts/windows/SshProxy.exe
+            artifacts/linux/SshProxy
+            artifacts/macos/SshProxy
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
